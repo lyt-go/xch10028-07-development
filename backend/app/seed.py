@@ -4576,3 +4576,14 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
     }
   ]
 }
+
+# --- 回填流转（分格回填施工回执）专项模块与 SITE-0731 场景关联种子 ---
+from app.backfill_seed import (  # noqa: E402
+    BACKFILL_FLOW_ROWS,
+    EXTRA_SITE_ROWS,
+    EXTRA_TRENCH_ROWS,
+)
+
+SEED_ROWS["backfill_flow"] = BACKFILL_FLOW_ROWS
+SEED_ROWS["site_register"].extend(EXTRA_SITE_ROWS)
+SEED_ROWS["trench_layout"].extend(EXTRA_TRENCH_ROWS)

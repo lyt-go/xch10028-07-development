@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.routers import ROUTERS
+from app.routers.backfill import router as backfill_router
 from app.services import service_for
 from app.store import store
 
@@ -215,6 +216,9 @@ def dating_summary() -> dict[str, Any]:
         raise HTTPException(status_code=500, detail="测年服务未注册")
     return svc.dating_summary()
 
+
+# 回填流转专用固定路径（/api/backfill-flow/*），须先于 /api/{module} 动态路由注册。
+app.include_router(backfill_router)
 
 # 资源路由含 /api/{module}，必须放在固定路径之后注册，
 # 否则固定路径会被动态路径抢先匹配。

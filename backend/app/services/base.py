@@ -68,11 +68,18 @@ class BaseModuleService:
         rows.append(entry)
         return entry, []
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def run_action(
+        self, entry_id: int, action: str, params: dict[str, Any] | None = None
+    ) -> tuple[dict[str, Any] | None, str, dict[str, Any] | None]:
         with store.edit(self.MODULE):
-            return self._run_action(entry_id, action)
+            outcome = self._run_action(entry_id, action, params or {})
+        # 兼容返回 (entry, message) 的既有服务与返回 (entry, message, extra) 的富领域服务。
+        if isinstance(outcome, tuple) and len(outcome) == 3:
+            return outcome
+        entry, message = outcome
+        return entry, message, None
 
-    def _run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def _run_action(self, entry_id: int, action: str, params: dict[str, Any] | None = None) -> tuple[dict[str, Any] | None, str]:
         entry = store.find(self.MODULE, entry_id)
         if entry is None:
             return None, f"{self.ENTITY} {entry_id} 不存在或已归档"

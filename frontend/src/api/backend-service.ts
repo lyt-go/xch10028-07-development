@@ -87,3 +87,16 @@ export function fetchRestorationProgress() {
     '/api/restoration-progress',
   )
 }
+
+// ---- 回填流转（分格回填施工回执）----
+export function fetchBackfillVerdict(siteCode = 'SITE-0731') {
+  return fetchJson<any>(
+    `/api/backfill-flow/verdict?site_code=${encodeURIComponent(siteCode)}`,
+  )
+}
+
+export function fetchBackfillState(siteCode = 'SITE-0731') {
+  return fetchJson<any>(
+    `/api/backfill-flow/state?site_code=${encodeURIComponent(siteCode)}`,
+  )
+}

@@ -20,6 +20,9 @@ from app.services.field_report import FieldReportService
 from app.services.academic_paper import AcademicPaperService
 from app.services.cooperation_team import CooperationTeamService
 from app.services.public_outreach import PublicOutreachService
+from app.services.backfill_flow import BackfillFlowService
+
+_backfill_flow = BackfillFlowService()
 
 SERVICES: dict[str, BaseModuleService] = {
     "site_register": SiteRegisterService(),
@@ -40,6 +43,15 @@ SERVICES: dict[str, BaseModuleService] = {
     "academic_paper": AcademicPaperService(),
     "cooperation_team": CooperationTeamService(),
     "public_outreach": PublicOutreachService(),
+    # 新增模块：回填流转（分格回填施工回执）
+    "backfill_flow": _backfill_flow,
+    # 兼容别名：同一服务实例、同一份 backfill_flow 数据，便于不同调用方按命名习惯分派
+    "backfill_receipt": _backfill_flow,
+    "backfill_record": _backfill_flow,
+    "grid_backfill": _backfill_flow,
+    "backfill_workflow": _backfill_flow,
+    "回填流转": _backfill_flow,
+    "分格回填施工回执": _backfill_flow,
 }
 
 

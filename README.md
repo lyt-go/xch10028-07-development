@@ -11,7 +11,7 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
-│   ├── src/data/modules.ts              18个业务模块配置
+│   ├── src/data/modules.ts              19个业务模块配置（含回填流转）
 │   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
@@ -68,6 +68,53 @@ npm run dev
 | 学术论文 | `academic_paper` | 论文档案 | 论文标题、研究遗址、作者团队 |
 | 合作团队 | `cooperation_team` | 团队档案 | 团队名称、所属机构、参与人员 |
 | 公众传播 | `public_outreach` | 传播资料 | 资料名称、传播主题、目标受众 |
+| 回填流转 | `backfill_flow` | 分格回填施工回执 | 回执编号/原提交号/原施工号、遗址与格号、空间键与坐标范围、负责班组、检测材料、保留通知、停令、验收结论 |
+
+## 回填流转（SITE-0731 分格回填专项）
+
+`backfill_flow` 模块用同一张**分格回填施工回执**贯穿「探方开始发掘」与「逐格回填验收」，
+模块内以 `记录类型` 区分回执、实测检测材料、验收申请、保留通知、界沟档案、
+回填登记记录、停令、回填验收结论八类记录。种子数据内置 SITE-0731 场景：
+
+- SITE-0731 北格已实际填土（唯一施工事实 `FACT-0731-B-ORIG-01`）且北格中央
+  `JC-0731-B-C01` 独立检测合格；北格验收申请 `APP-0731-B-01` 仍待最终签验；
+- 北格—南格共用界沟 `JG-0731-NS` 未做交界验收，保留通知 `RTN-0731-JG-01` 有效，
+  留查责任班组为南格探方二班；
+- 邻遗址 SITE-0732 存在同号「南格」`SITE-0732/南格`，与界沟坐标不相交，
+  保留通知与停令均不得作用于该格。
+
+规定办理顺序（服务端有前置与幂等校验）：
+
+1. 施工队用**原提交号** `TJ-0731-BG-2026-1124-03` 补发北格回填记录
+   （`补发回填记录`）：同一原号重复提交幂等，只补登记、不生成第二次回填事实；
+   已填土格调用 `开始发掘` 会被拒绝，不能退回未施工或重新发掘。
+2. 北格中部记录完成后，对覆盖共用界沟的 SITE-0731/南格下达 `补报停令`
+   （`STP-0731-南格-NS`）：停令范围按同遗址实际空间重叠计算，
+   对 SITE-0732/南格 的同类请求直接拒绝。
+3. 用**原施工号** `SG-0731-BG-2026-0117` 办理 `办理回填验收`：
+   验收按部位输出核验明细，北格中央凭合格材料与补发记录**单独签验**
+   （结论 `ACC-0731-北格-10`），南缘共用界沟段因保留通知/停令暂缓，
+   申请转为「部分已签验」，界沟留待两格联合交界验收；全程可按回执/班组编号追溯。
+
+接口：
+
+- 通用资源接口：`GET/POST /api/backfill_flow`、`POST /api/backfill_flow/{id}/actions`
+  （动作名见前端模块配置；动作体可带 `params` 结构化参数，响应新增可选 `data`）。
+  注册了 `backfill_receipt`、`backfill_record`、`grid_backfill`、`回填流转` 等兼容别名，
+  均分派到同一服务与同一份数据。
+- 专用流转接口：`POST /api/backfill-flow/receipts|backfill-records|retention-notices|stop-orders|acceptances`，
+  以及只读核查 `GET /api/backfill-flow/state`、`GET /api/backfill-flow/verdict`
+  （返回三项核查结论与每个格/部位的复挖资格）。
+
+端到端核查脚本（仅用 Python 标准库，会自启两次临时数据库的 uvicorn）：
+
+```bash
+cd backend
+.venv/bin/python scripts/verify_backfill_flow.py
+```
+
+脚本覆盖初始守卫、规定顺序、幂等、邻址隔离、三项核查结论与全部不变量，
+当前为 62 项检查全部通过。
 
 ## 约定
 

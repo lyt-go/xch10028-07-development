@@ -76,6 +76,57 @@
       </div>
     </section>
 
+    <!-- 回填流转核查结论 (backfill_flow / SITE-0731) -->
+    <section v-if="meta.key === 'backfill_flow' && backfillVerdict" class="viz-section backfill-panel">
+      <h3>SITE-0731 分格回填流转核查</h3>
+      <div class="bf-cards">
+        <div class="bf-card" :class="backfillVerdict.north_center?.signed ? 'ok' : (backfillVerdict.north_center?.can_sign_alone ? 'ready' : 'hold')">
+          <span class="bf-card-title">北格中央单独签验</span>
+          <strong>{{ backfillVerdict.north_center?.signed ? '已签完' : (backfillVerdict.north_center?.can_sign_alone ? '具备签验条件' : '暂不可签') }}</strong>
+          <small v-if="backfillVerdict.north_center?.acceptance_no">结论：{{ backfillVerdict.north_center.acceptance_no }}</small>
+          <small v-else>材料：{{ (backfillVerdict.north_center?.basis_materials || []).join('、') }}</small>
+          <small>班组：{{ backfillVerdict.north_center?.responsible_crew }}</small>
+        </div>
+        <div class="bf-card hold">
+          <span class="bf-card-title">共用界沟留查</span>
+          <strong>{{ backfillVerdict.ditch_retention?.status }}</strong>
+          <small>留查班组：{{ backfillVerdict.ditch_retention?.retained_by_crew }}（{{ backfillVerdict.ditch_retention?.retained_by_leader }}）</small>
+          <small>通知 {{ backfillVerdict.ditch_retention?.notice_no }}｜停令 {{ backfillVerdict.ditch_retention?.stop_order_no || '未下达' }}</small>
+        </div>
+        <div class="bf-card" :class="backfillVerdict.neighbor_same_code_south?.not_affected ? 'ok' : 'hold'">
+          <span class="bf-card-title">邻址同号南格 SITE-0732</span>
+          <strong>{{ backfillVerdict.neighbor_same_code_south?.status }}（未停工）</strong>
+          <small>通知作用：{{ backfillVerdict.neighbor_same_code_south?.notice_applied ? '是' : '否' }}｜停令：{{ backfillVerdict.neighbor_same_code_south?.stop_applied ? '是' : '否' }}</small>
+        </div>
+        <div class="bf-card ok">
+          <span class="bf-card-title">回填事实不变量</span>
+          <strong>北格事实 {{ backfillVerdict.invariants?.north_backfill_fact_count }} 条 / 登记 {{ backfillVerdict.invariants?.north_backfill_ledger_count }} 条</strong>
+          <small>重复补发不产生第二次事实：{{ backfillVerdict.invariants?.duplicate_fact_prevented ? '是' : '否' }}</small>
+        </div>
+      </div>
+      <div class="bf-answers">
+        <p v-for="(text, key) in backfillVerdict.answers" :key="key" class="bf-answer">
+          <span class="bf-q">{{ key }}：</span>{{ text }}
+        </p>
+      </div>
+      <details class="bf-reexc">
+        <summary>各格/部位复挖资格明细（{{ (backfillVerdict.reexcavation || []).length }} 项）</summary>
+        <table class="bf-table">
+          <thead><tr><th>层级</th><th>空间键</th><th>部位</th><th>已填土</th><th>复挖资格</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr v-for="(item, idx) in backfillVerdict.reexcavation" :key="idx" :data-allow="String(item.复挖允许)">
+              <td>{{ item.层级 }}</td>
+              <td>{{ item.空间键 }}</td>
+              <td>{{ item.部位 }}</td>
+              <td>{{ item.已填土 ? '是' : '否' }}</td>
+              <td :class="item.复挖允许 ? 'bf-allow' : 'bf-deny'">{{ item.复挖资格 }}</td>
+              <td>{{ item.资格说明 }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </details>
+    </section>
+
     <p class="status-legend">
       <span v-for="item in statusSummary" :key="item.status" class="legend-item">{{ item.status }}：{{ item.count }}</span>
     </p>
@@ -137,6 +188,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import {
   createEntry,
   downloadEntries,
+  fetchBackfillVerdict,
   fetchRestorationProgress,
   fetchStratumProfile,
   fetchTrenchGrid,
@@ -161,6 +213,7 @@ const createValues = ref<Record<string, string>>({})
 const trenchGrid = ref<any[]>([])
 const stratumProfile = ref<any[]>([])
 const restorationData = ref<any>()
+const backfillVerdict = ref<any>(null)
 
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
@@ -239,6 +292,9 @@ async function loadVizData() {
     if (meta.key === 'restoration_record') {
       restorationData.value = await fetchRestorationProgress()
     }
+    if (meta.key === 'backfill_flow') {
+      backfillVerdict.value = await fetchBackfillVerdict('SITE-0731')
+    }
   } catch { /* silently ignore viz load failures */ }
 }
 
@@ -246,6 +302,7 @@ watch(() => props.moduleKey, () => {
   trenchGrid.value = []
   stratumProfile.value = []
   restorationData.value = undefined
+  backfillVerdict.value = null
   void reload()
   void loadVizData()
 })
@@ -308,4 +365,25 @@ onMounted(() => {
 .ri-type { color: #888; min-width: 60px; }
 .ri-method { color: #555; flex: 1; }
 .ri-status { font-size: 11px; color: #1976d2; }
+
+/* Backfill Flow verdict panel */
+.backfill-panel h3 { margin-bottom: 12px; }
+.bf-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.bf-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 8px; border: 1px solid #e0e0e0; background: #fff; }
+.bf-card.ok { border-color: #a5d6a7; background: #f1f8f2; }
+.bf-card.ready { border-color: #ffcc80; background: #fff8e1; }
+.bf-card.hold { border-color: #ef9a9a; background: #fdecea; }
+.bf-card-title { font-size: 12px; color: #777; }
+.bf-card strong { font-size: 15px; color: #2b2b2b; line-height: 1.4; }
+.bf-card small { font-size: 11px; color: #666; line-height: 1.5; }
+.bf-answers { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.bf-answer { margin: 0; font-size: 13px; line-height: 1.8; color: #333; background: #fff; border-left: 4px solid #8d6e63; padding: 8px 12px; border-radius: 4px; }
+.bf-q { font-weight: 700; color: #4e342e; }
+.bf-reexc { margin-top: 10px; }
+.bf-reexc summary { cursor: pointer; font-size: 13px; color: #1976d2; padding: 6px 0; }
+.bf-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+.bf-table th, .bf-table td { border: 1px solid #e0e0e0; padding: 6px 8px; text-align: left; vertical-align: top; }
+.bf-table th { background: #f5f5f5; }
+.bf-allow { color: #2e7d32; font-weight: 600; }
+.bf-deny { color: #c62828; font-weight: 600; }
 </style>
